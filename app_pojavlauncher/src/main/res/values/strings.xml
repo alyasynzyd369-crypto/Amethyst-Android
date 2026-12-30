@@ -540,4 +540,6 @@
     <string name="store_no_key">CurseForge needs an API key that this build does not have</string>
     <string name="store_worlds_curseforge">Worlds are only on CurseForge</string>
     <string name="store_incomplete">Some files have no compatible version, block third party downloads or already exist</string>
+    <string name="main_play_java">Play Java</string>
+    <string name="main_play_rust">Play Rust</string>
 </resources>

@@ -41,6 +41,7 @@ public class MainMenuFragment extends Fragment {
     public static final String TAG = "MainMenuFragment";
 
     private static final String BEDROCK_PACKAGE = "com.mojang.minecraftpe";
+    private static final String RUST_PACKAGE = "com.tencent.rmos";
 
     private mcVersionSpinner mVersionSpinner;
 
@@ -61,6 +62,9 @@ public class MainMenuFragment extends Fragment {
 
         Button mModsButton = view.findViewById(R.id.mods_button);
 
+        Button mJavaButton = view.findViewById(R.id.java_button);
+        Button mRustButton = view.findViewById(R.id.rust_button);
+
         ImageButton mEditProfileButton = view.findViewById(R.id.edit_profile_button);
         Button mPlayButton = view.findViewById(R.id.play_button);
         mVersionSpinner = view.findViewById(R.id.mc_version_spinner);
@@ -68,7 +72,9 @@ public class MainMenuFragment extends Fragment {
         mNewsButton.setOnClickListener(v -> Tools.openURL(requireActivity(), Tools.URL_HOME));
         mDiscordButton.setOnClickListener(v -> Tools.openURL(requireActivity(), getString(R.string.discord_invite)));
         mCustomControlButton.setOnClickListener(v -> startActivity(new Intent(requireContext(), CustomControlsActivity.class)));
-        mBedrockButton.setOnClickListener(v -> openBedrock());
+        mBedrockButton.setOnClickListener(v -> openInstalledGame(BEDROCK_PACKAGE));
+        mRustButton.setOnClickListener(v -> openInstalledGame(RUST_PACKAGE));
+        mJavaButton.setOnClickListener(v -> mPlayButton.performClick());
         mModsButton.setOnClickListener(v -> hasNoOnlineProfileDialog(requireActivity(), () -> {
             Bundle args = new Bundle();
             args.putString(ModsFragment.ARG_GAME_DIR, getCurrentProfileDirectory().getAbsolutePath());
@@ -117,11 +123,11 @@ public class MainMenuFragment extends Fragment {
         });
     }
 
-    /** Starts the installed official Bedrock app, or opens its store page. */
-    private void openBedrock() {
-        Intent intent = requireContext().getPackageManager().getLaunchIntentForPackage(BEDROCK_PACKAGE);
+    /** Starts an installed game, or opens its store page. */
+    private void openInstalledGame(String packageName) {
+        Intent intent = requireContext().getPackageManager().getLaunchIntentForPackage(packageName);
         if (intent != null) startActivity(intent);
-        else Tools.openURL(requireActivity(), "https://play.google.com/store/apps/details?id=" + BEDROCK_PACKAGE);
+        else Tools.openURL(requireActivity(), "https://play.google.com/store/apps/details?id=" + packageName);
     }
 
     private MinecraftProfile getCurrentProfile() {

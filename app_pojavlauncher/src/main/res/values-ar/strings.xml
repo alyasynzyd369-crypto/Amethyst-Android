@@ -369,4 +369,6 @@
     <string name="store_no_key">CurseForge يحتاج مفتاح API وما موجود بهاي النسخة</string>
     <string name="store_worlds_curseforge">العوالم موجودة بس على CurseForge</string>
     <string name="store_incomplete">بعض الملفات ما إلها إصدار مناسب أو تمنع التنزيل أو موجودة مسبقاً</string>
+    <string name="main_play_java">تشغيل Java</string>
+    <string name="main_play_rust">تشغيل Rust</string>
 </resources>
