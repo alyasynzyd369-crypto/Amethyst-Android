@@ -347,8 +347,16 @@
     <string name="quick_setting_title">قائمة الإعدادات السريعة</string>
     <string name="preference_experimental_title">أشياء تجريبية</string>
     <string name="main_play_bedrock">تشغيل Bedrock</string>
-    <string name="main_mods">المودات</string>
-    <string name="mods_export">تصدير المودات ZIP</string>
-    <string name="mods_empty">ماكو مودات بهذا البروفايل</string>
-    <string name="mods_toggle_failed">ما گدرت أغير المود</string>
+    <string name="main_mods">المودات والملفات</string>
+    <string name="content_mods">المودات</string>
+    <string name="content_resourcepacks">حزم الموارد</string>
+    <string name="content_shaders">الشيدرات</string>
+    <string name="content_worlds">العوالم</string>
+    <string name="content_import">استيراد</string>
+    <string name="content_export">تصدير ZIP</string>
+    <string name="content_empty">ماكو شي بعد</string>
+    <string name="content_toggle_failed">ما گدرت أغير المود</string>
+    <string name="content_importing">جاري الاستيراد…</string>
+    <string name="content_import_done">تم الاستيراد</string>
+    <string name="content_import_unsupported">ما انضاف: نوع الملف غلط أو موجود مسبقاً</string>
 </resources>

@@ -518,8 +518,16 @@
     <string name="use_angle_checkbox">Use ANGLE (might help FPS)</string>
 
     <string name="main_play_bedrock">Play Bedrock</string>
-    <string name="main_mods">Mods</string>
-    <string name="mods_export">Export mods as ZIP</string>
-    <string name="mods_empty">No mods in this profile</string>
-    <string name="mods_toggle_failed">Could not rename the mod</string>
+    <string name="main_mods">Mods and files</string>
+    <string name="content_mods">Mods</string>
+    <string name="content_resourcepacks">Resource packs</string>
+    <string name="content_shaders">Shaders</string>
+    <string name="content_worlds">Worlds</string>
+    <string name="content_import">Import</string>
+    <string name="content_export">Export ZIP</string>
+    <string name="content_empty">Nothing here yet</string>
+    <string name="content_toggle_failed">Could not rename the mod</string>
+    <string name="content_importing">Importing…</string>
+    <string name="content_import_done">Imported</string>
+    <string name="content_import_unsupported">Not imported: wrong file type or it already exists</string>
 </resources>
