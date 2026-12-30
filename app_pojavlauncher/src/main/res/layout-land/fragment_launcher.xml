@@ -73,12 +73,20 @@
                 tools:layout_editor_absoluteX="0dp" />
 
             <com.kdt.mcgui.LauncherMenuButton
+                android:id="@+id/bedrock_button"
+                style="@style/LauncherMenuButton.Universal"
+                android:layout_width="match_parent"
+                android:drawableStart="@drawable/ic_menu_custom_controls"
+                android:text="@string/main_play_bedrock"
+                app:layout_constraintTop_toBottomOf="@id/install_jar_button" />
+
+            <com.kdt.mcgui.LauncherMenuButton
                 android:id="@+id/share_logs_button"
                 style="@style/LauncherMenuButton.Universal"
                 android:layout_width="match_parent"
                 android:drawableStart="@android:drawable/ic_menu_share"
                 android:text="@string/main_share_logs"
-                app:layout_constraintTop_toBottomOf="@id/install_jar_button" />
+                app:layout_constraintTop_toBottomOf="@id/bedrock_button" />
 
             <com.kdt.mcgui.LauncherMenuButton
                 android:id="@+id/open_files_button"

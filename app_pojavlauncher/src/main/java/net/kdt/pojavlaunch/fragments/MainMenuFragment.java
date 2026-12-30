@@ -40,6 +40,8 @@ import java.util.List;
 public class MainMenuFragment extends Fragment {
     public static final String TAG = "MainMenuFragment";
 
+    private static final String BEDROCK_PACKAGE = "com.mojang.minecraftpe";
+
     private mcVersionSpinner mVersionSpinner;
 
     public MainMenuFragment(){
@@ -55,6 +57,8 @@ public class MainMenuFragment extends Fragment {
         Button mShareLogsButton = view.findViewById(R.id.share_logs_button);
         Button mOpenDirectoryButton = view.findViewById(R.id.open_files_button);
 
+        Button mBedrockButton = view.findViewById(R.id.bedrock_button);
+
         ImageButton mEditProfileButton = view.findViewById(R.id.edit_profile_button);
         Button mPlayButton = view.findViewById(R.id.play_button);
         mVersionSpinner = view.findViewById(R.id.mc_version_spinner);
@@ -62,6 +66,7 @@ public class MainMenuFragment extends Fragment {
         mNewsButton.setOnClickListener(v -> Tools.openURL(requireActivity(), Tools.URL_HOME));
         mDiscordButton.setOnClickListener(v -> Tools.openURL(requireActivity(), getString(R.string.discord_invite)));
         mCustomControlButton.setOnClickListener(v -> startActivity(new Intent(requireContext(), CustomControlsActivity.class)));
+        mBedrockButton.setOnClickListener(v -> openBedrock());
         if (hasOnlineProfile()) {
             mInstallJarButton.setOnClickListener(v -> runInstallerWithConfirmation(false));
             mInstallJarButton.setOnLongClickListener(v -> {
@@ -101,6 +106,13 @@ public class MainMenuFragment extends Fragment {
             Tools.swapFragment(requireActivity(), GamepadMapperFragment.class, GamepadMapperFragment.TAG, null);
             return true;
         });
+    }
+
+    /** Starts the installed official Bedrock app, or opens its store page. */
+    private void openBedrock() {
+        Intent intent = requireContext().getPackageManager().getLaunchIntentForPackage(BEDROCK_PACKAGE);
+        if (intent != null) startActivity(intent);
+        else Tools.openURL(requireActivity(), "https://play.google.com/store/apps/details?id=" + BEDROCK_PACKAGE);
     }
 
     private File getCurrentProfileDirectory() {
