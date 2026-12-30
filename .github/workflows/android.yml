@@ -16,6 +16,9 @@ jobs:
     permissions:
       contents: write
       actions: read
+    permissions:
+      contents: write
+      actions: read
     env:
       GPLAY_KEYSTORE_PASSWORD: ${{ secrets.GPLAY_KEYSTORE_PASSWORD }}
       CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
@@ -103,3 +106,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "build-${{ github.run_number }}" out/app-debug.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Test build ${{ github.run_number }}" --notes "Debug APK built from Amethyst-Android (LGPL-3.0)." --latest
+
+      - name: Publish APK download link
+        if: github.event_name != 'pull_request' && github.ref_name == 'v3_openjdk'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "zaid-$GITHUB_RUN_NUMBER" out/app-debug.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Zaid Launcher test build $GITHUB_RUN_NUMBER" --notes "Debug build of Amethyst-Android (LGPL-3.0). Source code: this repository." --latest
