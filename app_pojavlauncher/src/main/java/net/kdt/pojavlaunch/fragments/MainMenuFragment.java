@@ -41,7 +41,8 @@ public class MainMenuFragment extends Fragment {
     public static final String TAG = "MainMenuFragment";
 
     private static final String BEDROCK_PACKAGE = "com.mojang.minecraftpe";
-    private static final String RUST_PACKAGE = "com.tencent.rmos";
+    private static final String RUST_PACKAGE = "dev.horizonlab.horizon";
+    private static final String RUST_DOWNLOAD_URL = "https://github.com/Rayan-XOO/horizon/releases";
 
     private mcVersionSpinner mVersionSpinner;
 
@@ -73,7 +74,8 @@ public class MainMenuFragment extends Fragment {
         mDiscordButton.setOnClickListener(v -> Tools.openURL(requireActivity(), getString(R.string.discord_invite)));
         mCustomControlButton.setOnClickListener(v -> startActivity(new Intent(requireContext(), CustomControlsActivity.class)));
         mBedrockButton.setOnClickListener(v -> openInstalledGame(BEDROCK_PACKAGE));
-        mRustButton.setOnClickListener(v -> openInstalledGame(RUST_PACKAGE));
+        // Horizon needs an owned copy of Minecraft, so require an owner account like other features
+        mRustButton.setOnClickListener(v -> hasNoOnlineProfileDialog(requireActivity(), this::openHorizon));
         mJavaButton.setOnClickListener(v -> mPlayButton.performClick());
         mModsButton.setOnClickListener(v -> hasNoOnlineProfileDialog(requireActivity(), () -> {
             Bundle args = new Bundle();
@@ -121,6 +123,13 @@ public class MainMenuFragment extends Fragment {
             Tools.swapFragment(requireActivity(), GamepadMapperFragment.class, GamepadMapperFragment.TAG, null);
             return true;
         });
+    }
+
+    /** Starts the separately installed Horizon app (Minecraft rewritten in Rust), or opens its downloads. */
+    private void openHorizon() {
+        Intent intent = requireContext().getPackageManager().getLaunchIntentForPackage(RUST_PACKAGE);
+        if (intent != null) startActivity(intent);
+        else Tools.openURL(requireActivity(), RUST_DOWNLOAD_URL);
     }
 
     /** Starts an installed game, or opens its store page. */
