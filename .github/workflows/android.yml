@@ -13,6 +13,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+      actions: read
     env:
       GPLAY_KEYSTORE_PASSWORD: ${{ secrets.GPLAY_KEYSTORE_PASSWORD }}
       CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
@@ -93,3 +96,10 @@ jobs:
         with:
           name: app-debug (recommended)
           path: out/app-debug.*
+
+      - name: Publish APK as a release
+        if: github.event_name != 'pull_request' && github.ref_name == 'v3_openjdk'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" out/app-debug.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Test build ${{ github.run_number }}" --notes "Debug APK built from Amethyst-Android (LGPL-3.0)." --latest
