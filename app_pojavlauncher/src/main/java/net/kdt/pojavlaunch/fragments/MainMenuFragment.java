@@ -59,6 +59,8 @@ public class MainMenuFragment extends Fragment {
 
         Button mBedrockButton = view.findViewById(R.id.bedrock_button);
 
+        Button mModsButton = view.findViewById(R.id.mods_button);
+
         ImageButton mEditProfileButton = view.findViewById(R.id.edit_profile_button);
         Button mPlayButton = view.findViewById(R.id.play_button);
         mVersionSpinner = view.findViewById(R.id.mc_version_spinner);
@@ -67,6 +69,11 @@ public class MainMenuFragment extends Fragment {
         mDiscordButton.setOnClickListener(v -> Tools.openURL(requireActivity(), getString(R.string.discord_invite)));
         mCustomControlButton.setOnClickListener(v -> startActivity(new Intent(requireContext(), CustomControlsActivity.class)));
         mBedrockButton.setOnClickListener(v -> openBedrock());
+        mModsButton.setOnClickListener(v -> hasNoOnlineProfileDialog(requireActivity(), () -> {
+            Bundle args = new Bundle();
+            args.putString(ModsFragment.ARG_GAME_DIR, getCurrentProfileDirectory().getAbsolutePath());
+            Tools.swapFragment(requireActivity(), ModsFragment.class, ModsFragment.TAG, args);
+        }));
         if (hasOnlineProfile()) {
             mInstallJarButton.setOnClickListener(v -> runInstallerWithConfirmation(false));
             mInstallJarButton.setOnLongClickListener(v -> {

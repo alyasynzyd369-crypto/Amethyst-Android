@@ -347,4 +347,8 @@
     <string name="quick_setting_title">قائمة الإعدادات السريعة</string>
     <string name="preference_experimental_title">أشياء تجريبية</string>
     <string name="main_play_bedrock">تشغيل Bedrock</string>
+    <string name="main_mods">المودات</string>
+    <string name="mods_export">تصدير المودات ZIP</string>
+    <string name="mods_empty">ماكو مودات بهذا البروفايل</string>
+    <string name="mods_toggle_failed">ما گدرت أغير المود</string>
 </resources>

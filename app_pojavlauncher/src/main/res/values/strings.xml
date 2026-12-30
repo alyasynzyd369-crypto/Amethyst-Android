@@ -518,4 +518,8 @@
     <string name="use_angle_checkbox">Use ANGLE (might help FPS)</string>
 
     <string name="main_play_bedrock">Play Bedrock</string>
+    <string name="main_mods">Mods</string>
+    <string name="mods_export">Export mods as ZIP</string>
+    <string name="mods_empty">No mods in this profile</string>
+    <string name="mods_toggle_failed">Could not rename the mod</string>
 </resources>
