@@ -359,4 +359,14 @@
     <string name="content_importing">جاري الاستيراد…</string>
     <string name="content_import_done">تم الاستيراد</string>
     <string name="content_import_unsupported">ما انضاف: نوع الملف غلط أو موجود مسبقاً</string>
+    <string name="store_download">تنزيل من الإنترنت</string>
+    <string name="store_search">بحث</string>
+    <string name="store_query">الاسم</string>
+    <string name="store_version">إصدار اللعبة، مثلاً 1.21.4</string>
+    <string name="store_searching">جاري البحث…</string>
+    <string name="store_no_results">ماكو نتائج</string>
+    <string name="store_no_loader">هذا البروفايل بلا محمل مودات. ثبت Fabric أو Forge أول</string>
+    <string name="store_no_key">CurseForge يحتاج مفتاح API وما موجود بهاي النسخة</string>
+    <string name="store_worlds_curseforge">العوالم موجودة بس على CurseForge</string>
+    <string name="store_incomplete">بعض الملفات ما إلها إصدار مناسب أو تمنع التنزيل أو موجودة مسبقاً</string>
 </resources>

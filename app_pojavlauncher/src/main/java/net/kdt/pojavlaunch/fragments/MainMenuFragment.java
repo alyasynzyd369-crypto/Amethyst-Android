@@ -72,6 +72,8 @@ public class MainMenuFragment extends Fragment {
         mModsButton.setOnClickListener(v -> hasNoOnlineProfileDialog(requireActivity(), () -> {
             Bundle args = new Bundle();
             args.putString(ModsFragment.ARG_GAME_DIR, getCurrentProfileDirectory().getAbsolutePath());
+            MinecraftProfile selected = getCurrentProfile();
+            if (selected != null) args.putString(ModsFragment.ARG_VERSION, selected.lastVersionId);
             Tools.swapFragment(requireActivity(), ModsFragment.class, ModsFragment.TAG, args);
         }));
         if (hasOnlineProfile()) {
@@ -120,6 +122,13 @@ public class MainMenuFragment extends Fragment {
         Intent intent = requireContext().getPackageManager().getLaunchIntentForPackage(BEDROCK_PACKAGE);
         if (intent != null) startActivity(intent);
         else Tools.openURL(requireActivity(), "https://play.google.com/store/apps/details?id=" + BEDROCK_PACKAGE);
+    }
+
+    private MinecraftProfile getCurrentProfile() {
+        String currentProfile = LauncherPreferences.DEFAULT_PREF.getString(LauncherPreferences.PREF_KEY_CURRENT_PROFILE, null);
+        if(!Tools.isValidString(currentProfile)) return null;
+        LauncherProfiles.load();
+        return LauncherProfiles.mainProfileJson.profiles.get(currentProfile);
     }
 
     private File getCurrentProfileDirectory() {

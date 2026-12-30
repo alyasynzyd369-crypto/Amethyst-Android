@@ -530,4 +530,14 @@
     <string name="content_importing">Importing…</string>
     <string name="content_import_done">Imported</string>
     <string name="content_import_unsupported">Not imported: wrong file type or it already exists</string>
+    <string name="store_download">Download from the internet</string>
+    <string name="store_search">Search</string>
+    <string name="store_query">Name</string>
+    <string name="store_version">Game version, e.g. 1.21.4</string>
+    <string name="store_searching">Searching…</string>
+    <string name="store_no_results">No results</string>
+    <string name="store_no_loader">This profile has no mod loader. Install Fabric or Forge first</string>
+    <string name="store_no_key">CurseForge needs an API key that this build does not have</string>
+    <string name="store_worlds_curseforge">Worlds are only on CurseForge</string>
+    <string name="store_incomplete">Some files have no compatible version, block third party downloads or already exist</string>
 </resources>

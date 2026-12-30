@@ -11,6 +11,7 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.Spinner;
@@ -21,11 +22,15 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 
 import net.kdt.pojavlaunch.PojavApplication;
 import net.kdt.pojavlaunch.R;
 import net.kdt.pojavlaunch.Tools;
+import net.kdt.pojavlaunch.modloaders.modpacks.api.ContentStore;
+
+import com.google.gson.JsonObject;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
@@ -36,11 +41,14 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Enumeration;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
@@ -49,6 +57,7 @@ import java.util.zip.ZipOutputStream;
 public class ModsFragment extends Fragment {
     public static final String TAG = "ModsFragment";
     public static final String ARG_GAME_DIR = "game_dir";
+    public static final String ARG_VERSION = "version_id";
     private static final String DISABLED = ".disabled";
     private static final String[] FOLDERS = {"mods", "resourcepacks", "shaderpacks", "saves"};
     private static final int MODS = 0;
@@ -106,6 +115,11 @@ public class ModsFragment extends Fragment {
         exportButton.setOnClickListener(v -> export(v.getContext().getApplicationContext()));
         bar.addView(exportButton);
         root.addView(bar);
+
+        Button storeButton = new Button(context);
+        storeButton.setText(R.string.store_download);
+        storeButton.setOnClickListener(v -> showSearchDialog());
+        root.addView(storeButton);
 
         TextView empty = new TextView(context);
         empty.setText(R.string.content_empty);
@@ -285,6 +299,150 @@ public class ModsFragment extends Fragment {
         try (InputStream in = zip.getInputStream(entry); OutputStream out = new FileOutputStream(target)) {
             IOUtils.copy(in, out);
         }
+    }
+
+    private void showSearchDialog() {
+        Context context = requireContext();
+        int category = mCategory;
+        String versionId = requireArguments().getString(ARG_VERSION, "");
+        String loader = category == MODS ? detectLoader(versionId) : null;
+        if (category == MODS && loader == null) {
+            Toast.makeText(context, R.string.store_no_loader, Toast.LENGTH_LONG).show();
+            return;
+        }
+        LinearLayout form = new LinearLayout(context);
+        form.setOrientation(LinearLayout.VERTICAL);
+        Spinner source = new Spinner(context);
+        source.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item,
+                new String[]{"Modrinth", "CurseForge"}));
+        form.addView(source);
+        EditText query = new EditText(context);
+        query.setHint(R.string.store_query);
+        query.setSingleLine();
+        form.addView(query);
+        EditText version = new EditText(context);
+        version.setHint(R.string.store_version);
+        version.setSingleLine();
+        version.setText(detectVersion(versionId));
+        form.addView(version);
+        new AlertDialog.Builder(context)
+                .setTitle(R.string.store_download)
+                .setView(form)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.store_search, (d, w) -> {
+                    boolean curseforge = source.getSelectedItemPosition() == 1;
+                    String key = getString(R.string.curseforge_api_key);
+                    String mcVersion = version.getText().toString().trim();
+                    if (!mcVersion.matches("[0-9A-Za-z._-]+")) toast(R.string.store_version);
+                    else if (!ContentStore.isSupported(curseforge, category)) toast(R.string.store_worlds_curseforge);
+                    else if (curseforge && (key.isEmpty() || key.equals("DUMMY"))) toast(R.string.store_no_key);
+                    else search(new ContentStore(curseforge, key), category,
+                                query.getText().toString().trim(), mcVersion, loader);
+                })
+                .show();
+    }
+
+    private void search(ContentStore store, int category, String query, String mcVersion, String loader) {
+        toast(R.string.store_searching);
+        PojavApplication.sExecutorService.execute(() -> {
+            try {
+                List<ContentStore.Project> projects = store.search(category, query, mcVersion, loader);
+                Tools.runOnUiThread(() -> {
+                    if (!isAdded()) return;
+                    if (projects.isEmpty()) {
+                        toast(R.string.store_no_results);
+                        return;
+                    }
+                    String[] titles = new String[projects.size()];
+                    for (int i = 0; i < titles.length; i++) titles[i] = projects.get(i).title;
+                    new AlertDialog.Builder(requireContext())
+                            .setTitle(R.string.store_download)
+                            .setItems(titles, (d, which) -> downloadProject(store, category,
+                                    projects.get(which).id, mcVersion, loader))
+                            .show();
+                });
+            } catch (IOException | RuntimeException e) {
+                Tools.showErrorRemote(e);
+            }
+        });
+    }
+
+    /** Downloads a project along with everything it requires */
+    private void downloadProject(ContentStore store, int category, String projectId, String mcVersion, String loader) {
+        Context context = requireContext().getApplicationContext();
+        File folder = new File(requireArguments().getString(ARG_GAME_DIR), FOLDERS[category]);
+        toast(R.string.content_importing);
+        PojavApplication.sExecutorService.execute(() -> {
+            try {
+                FileUtils.forceMkdir(folder);
+                ArrayDeque<String> pending = new ArrayDeque<>();
+                Set<String> seen = new HashSet<>();
+                pending.add(projectId);
+                boolean complete = true;
+                while (!pending.isEmpty()) {
+                    String id = pending.remove();
+                    if (!seen.add(id)) continue;
+                    ContentStore.RemoteFile file = store.latestFile(id, mcVersion, loader);
+                    if (file == null) {
+                        complete = false;
+                        continue;
+                    }
+                    // Required projects of packs and worlds may be of another category, only follow mods
+                    if (category == MODS) pending.addAll(file.requiredProjects);
+                    if (category == WORLDS) {
+                        File temp = File.createTempFile("world", null, context.getCacheDir());
+                        try {
+                            ContentStore.download(file, temp);
+                            complete &= extractWorld(temp, file.name, folder);
+                        } finally {
+                            temp.delete();
+                        }
+                    } else {
+                        File target = new File(folder, file.name);
+                        if (!target.exists() && !new File(folder, file.name + DISABLED).exists()) {
+                            File part = new File(folder, file.name + ".part");
+                            try {
+                                ContentStore.download(file, part);
+                                if (!part.renameTo(target)) throw new IOException("Cannot save " + file.name);
+                            } finally {
+                                part.delete();
+                            }
+                        }
+                    }
+                }
+                int message = complete ? R.string.content_import_done : R.string.store_incomplete;
+                Tools.runOnUiThread(() -> {
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show();
+                    if (isAdded()) reload();
+                });
+            } catch (IOException | RuntimeException e) {
+                Tools.showErrorRemote(e);
+            }
+        });
+    }
+
+    private void toast(int message) {
+        Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
+    }
+
+    private static String detectLoader(String versionId) {
+        String id = versionId.toLowerCase(Locale.ROOT);
+        for (String loader : new String[]{"neoforge", "forge", "fabric", "quilt"}) {
+            if (id.contains(loader)) return loader;
+        }
+        return null;
+    }
+
+    /** Modded versions name their game version in inheritsFrom */
+    private static String detectVersion(String versionId) {
+        File json = new File(Tools.DIR_HOME_VERSION + "/" + versionId + "/" + versionId + ".json");
+        try {
+            JsonObject version = Tools.GLOBAL_GSON.fromJson(Tools.read(json.getAbsolutePath()), JsonObject.class);
+            if (version != null && version.has("inheritsFrom")) return version.get("inheritsFrom").getAsString();
+        } catch (IOException | RuntimeException ignored) {
+            // Not installed yet, the user can type the version
+        }
+        return versionId.matches("\\d+\\.\\d+(\\.\\d+)?") ? versionId : "";
     }
 
     private void export(Context context) {
