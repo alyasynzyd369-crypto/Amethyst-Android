@@ -347,7 +347,7 @@
     <string name="quick_setting_title">قائمة الإعدادات السريعة</string>
     <string name="preference_experimental_title">أشياء تجريبية</string>
     <string name="main_play_bedrock">تشغيل Bedrock</string>
-    <string name="main_mods">المودات والملفات</string>
+    <string name="main_mods">المتجر</string>
     <string name="content_mods">المودات</string>
     <string name="content_resourcepacks">حزم الموارد</string>
     <string name="content_shaders">الشيدرات</string>
@@ -371,4 +371,8 @@
     <string name="store_incomplete">بعض الملفات ما إلها إصدار مناسب أو تمنع التنزيل أو موجودة مسبقاً</string>
     <string name="main_play_java">تشغيل Java</string>
     <string name="main_play_rust">تشغيل Rust</string>
+    <string name="store_brand">زيد لانجر</string>
+    <string name="store_browse">تصفح</string>
+    <string name="store_installed">المثبت</string>
+    <string name="store_modpacks">الباكات</string>
 </resources>

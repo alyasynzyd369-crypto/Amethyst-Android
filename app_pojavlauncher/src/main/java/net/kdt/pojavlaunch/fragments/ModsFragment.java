@@ -1,6 +1,15 @@
 package net.kdt.pojavlaunch.fragments;
 
 import android.content.Context;
+import net.kdt.pojavlaunch.modloaders.modpacks.imagecache.ModIconCache;
+import android.widget.ScrollView;
+import android.widget.ImageView;
+import android.widget.GridView;
+import android.widget.BaseAdapter;
+import android.view.inputmethod.EditorInfo;
+import android.view.Gravity;
+import android.text.TextUtils;
+import android.graphics.drawable.GradientDrawable;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
@@ -8,13 +17,11 @@ import android.provider.OpenableColumns;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
-import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -22,7 +29,6 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 
 import net.kdt.pojavlaunch.PojavApplication;
@@ -63,11 +69,35 @@ public class ModsFragment extends Fragment {
     private static final int MODS = 0;
     private static final int WORLDS = 3;
 
+    private static final int BACKGROUND = 0xFF12141C;
+    private static final int PANEL = 0xFF1C1F2B;
+    private static final int ACCENT = 0xFFFFB547;
+    private static final int TEXT = 0xFFF2F2F5;
+    private static final int MUTED = 0xFF9DA1B1;
+
     private final List<File> mFiles = new ArrayList<>();
-    private File mGameDir;
+    private final List<ContentStore.Project> mProjects = new ArrayList<>();
+    private final Button[] mCategoryButtons = new Button[FOLDERS.length];
+    private final ModIconCache mIcons = new ModIconCache();
     private ListView mList;
+    private GridView mGrid;
+    private LinearLayout mSearchRow;
+    private LinearLayout mFileRow;
+    private TextView mStatus;
+    private EditText mQuery;
+    private EditText mVersion;
+    private Button mSourceButton;
+    private Button mBrowseTab;
+    private Button mInstalledTab;
     private int mCategory = MODS;
     private int mImportCategory = MODS;
+    private boolean mBrowsing = true;
+    private boolean mCurseforge;
+    private int mSearchId;
+    /** What the shown results were searched with */
+    private ContentStore mStore;
+    private String mStoreVersion;
+    private String mStoreLoader;
 
     private final ActivityResultLauncher<String[]> mPicker =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::importUri);
@@ -80,64 +110,101 @@ public class ModsFragment extends Fragment {
             mCategory = savedInstanceState.getInt("category");
             mImportCategory = savedInstanceState.getInt("import_category");
         }
+        String versionId = requireArguments().getString(ARG_VERSION, "");
+
         LinearLayout root = new LinearLayout(context);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundResource(R.color.background_app);
+        root.setBackgroundColor(BACKGROUND);
 
-        LinearLayout bar = new LinearLayout(context);
-        Spinner spinner = new Spinner(context);
-        spinner.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item,
-                new String[]{getString(R.string.content_mods), getString(R.string.content_resourcepacks),
-                        getString(R.string.content_shaders), getString(R.string.content_worlds)}));
-        spinner.setSelection(mCategory);
-        spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                mCategory = position;
-                reload();
-            }
+        // Side bar with the categories
+        LinearLayout side = column(context);
+        side.setBackgroundColor(PANEL);
+        side.setPadding(dp(8), dp(8), dp(8), dp(8));
+        TextView brand = text(context, getString(R.string.store_brand), 18, ACCENT);
+        brand.setPadding(dp(8), dp(4), dp(8), dp(8));
+        side.addView(brand);
+        int[] names = {R.string.content_mods, R.string.content_resourcepacks, R.string.content_shaders, R.string.content_worlds};
+        for (int i = 0; i < names.length; i++) {
+            int category = i;
+            mCategoryButtons[i] = button(context, getString(names[i]), v -> {
+                mCategory = category;
+                refresh();
+            });
+            side.addView(mCategoryButtons[i], spaced(-1, -2));
+        }
+        side.addView(button(context, getString(R.string.store_modpacks), v -> Tools.swapFragment(requireActivity(),
+                ModpackCreateFragment.class, ModpackCreateFragment.TAG, null)), spaced(-1, -2));
+        ScrollView sideScroll = new ScrollView(context);
+        sideScroll.setBackgroundColor(PANEL);
+        sideScroll.addView(side);
+        root.addView(sideScroll, new LinearLayout.LayoutParams(dp(150), -1));
 
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {}
+        LinearLayout content = column(context);
+        content.setPadding(dp(8), dp(6), dp(8), dp(6));
+        root.addView(content, new LinearLayout.LayoutParams(0, -1, 1));
+
+        LinearLayout tabs = new LinearLayout(context);
+        mBrowseTab = button(context, getString(R.string.store_browse), v -> {
+            mBrowsing = true;
+            refresh();
         });
-        bar.addView(spinner, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        mInstalledTab = button(context, getString(R.string.store_installed), v -> {
+            mBrowsing = false;
+            refresh();
+        });
+        tabs.addView(mBrowseTab, spaced(0, -2, 1));
+        tabs.addView(mInstalledTab, spaced(0, -2, 1));
+        content.addView(tabs);
 
-        Button importButton = new Button(context);
-        importButton.setText(R.string.content_import);
-        importButton.setOnClickListener(v -> {
+        mSearchRow = new LinearLayout(context);
+        mQuery = field(context, R.string.store_query);
+        mQuery.setImeOptions(EditorInfo.IME_ACTION_SEARCH | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        mQuery.setOnEditorActionListener((v, action, event) -> {
+            search();
+            return true;
+        });
+        mSearchRow.addView(mQuery, spaced(0, -2, 2));
+        mVersion = field(context, R.string.store_version);
+        mVersion.setText(detectVersion(versionId));
+        mSearchRow.addView(mVersion, spaced(0, -2, 1));
+        mSourceButton = button(context, "", v -> {
+            mCurseforge = !mCurseforge;
+            refresh();
+        });
+        mSearchRow.addView(mSourceButton, spaced(-2, -2));
+        mSearchRow.addView(button(context, getString(R.string.store_search), v -> search()), spaced(-2, -2));
+        content.addView(mSearchRow);
+
+        mFileRow = new LinearLayout(context);
+        mFileRow.addView(button(context, getString(R.string.content_import), v -> {
             mImportCategory = mCategory;
             mPicker.launch(new String[]{"*/*"});
-        });
-        bar.addView(importButton);
+        }), spaced(0, -2, 1));
+        mFileRow.addView(button(context, getString(R.string.content_export),
+                v -> export(v.getContext().getApplicationContext())), spaced(0, -2, 1));
+        content.addView(mFileRow);
 
-        Button exportButton = new Button(context);
-        exportButton.setText(R.string.content_export);
-        exportButton.setOnClickListener(v -> export(v.getContext().getApplicationContext()));
-        bar.addView(exportButton);
-        root.addView(bar);
-
-        Button storeButton = new Button(context);
-        storeButton.setText(R.string.store_download);
-        storeButton.setOnClickListener(v -> showSearchDialog());
-        root.addView(storeButton);
-
-        TextView empty = new TextView(context);
-        empty.setText(R.string.content_empty);
-        root.addView(empty);
+        mStatus = text(context, "", 14, MUTED);
+        mStatus.setPadding(dp(4), dp(4), dp(4), dp(4));
+        content.addView(mStatus);
 
         mList = new ListView(context);
-        mList.setEmptyView(empty);
         mList.setOnItemClickListener((parent, item, position, id) -> {
             if (mCategory == MODS) toggle(position);
         });
-        root.addView(mList, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        content.addView(mList, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        mGrid = new GridView(context);
+        mGrid.setNumColumns(2);
+        mGrid.setHorizontalSpacing(dp(8));
+        mGrid.setVerticalSpacing(dp(8));
+        mGrid.setAdapter(mCards);
+        content.addView(mGrid, new LinearLayout.LayoutParams(-1, 0, 1));
         return root;
     }
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        mGameDir = new File(requireArguments().getString(ARG_GAME_DIR));
-        reload();
+        refresh();
     }
 
     @Override
@@ -147,10 +214,24 @@ public class ModsFragment extends Fragment {
         outState.putInt("import_category", mImportCategory);
     }
 
+    /** Applies the selected category, tab and source to the whole screen */
+    private void refresh() {
+        for (int i = 0; i < mCategoryButtons.length; i++) select(mCategoryButtons[i], i == mCategory);
+        select(mBrowseTab, mBrowsing);
+        select(mInstalledTab, !mBrowsing);
+        mSourceButton.setText(mCurseforge ? "CurseForge" : "Modrinth");
+        mSearchRow.setVisibility(mBrowsing ? View.VISIBLE : View.GONE);
+        mGrid.setVisibility(mBrowsing ? View.VISIBLE : View.GONE);
+        mFileRow.setVisibility(mBrowsing ? View.GONE : View.VISIBLE);
+        mList.setVisibility(mBrowsing ? View.GONE : View.VISIBLE);
+        if (mBrowsing) search();
+        else reload();
+    }
+
     private void reload() {
-        if (mGameDir == null || mList == null) return;
+        if (mList == null) return;
         mFiles.clear();
-        File[] files = new File(mGameDir, FOLDERS[mCategory]).listFiles();
+        File[] files = new File(requireArguments().getString(ARG_GAME_DIR), FOLDERS[mCategory]).listFiles();
         List<String> names = new ArrayList<>();
         if (files != null) {
             Arrays.sort(files);
@@ -167,13 +248,180 @@ public class ModsFragment extends Fragment {
         }
         boolean checkable = mCategory == MODS;
         mList.setChoiceMode(checkable ? ListView.CHOICE_MODE_MULTIPLE : ListView.CHOICE_MODE_NONE);
-        mList.setAdapter(new ArrayAdapter<>(mList.getContext(), checkable
-                ? android.R.layout.simple_list_item_multiple_choice : android.R.layout.simple_list_item_1, names));
+        mList.setAdapter(new ArrayAdapter<String>(mList.getContext(), checkable
+                ? android.R.layout.simple_list_item_multiple_choice : android.R.layout.simple_list_item_1, names) {
+            @NonNull
+            @Override
+            public View getView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
+                TextView row = (TextView) super.getView(position, convertView, parent);
+                row.setTextColor(TEXT);
+                return row;
+            }
+        });
         if (checkable) {
             for (int i = 0; i < mFiles.size(); i++) {
                 mList.setItemChecked(i, !mFiles.get(i).getName().endsWith(DISABLED));
             }
         }
+        if (!mBrowsing) {
+            mStatus.setText(mFiles.isEmpty() ? R.string.content_empty : R.string.store_installed);
+        }
+    }
+
+    private void search() {
+        int searchId = ++mSearchId;
+        mProjects.clear();
+        mCards.notifyDataSetChanged();
+        int category = mCategory;
+        boolean curseforge = mCurseforge;
+        String key = getString(R.string.curseforge_api_key);
+        String mcVersion = mVersion.getText().toString().trim();
+        String loader = category == MODS ? detectLoader(requireArguments().getString(ARG_VERSION, "")) : null;
+        String query = mQuery.getText().toString().trim();
+        if (category == MODS && loader == null) mStatus.setText(R.string.store_no_loader);
+        else if (!mcVersion.matches("[0-9A-Za-z._-]+")) mStatus.setText(R.string.store_version);
+        else if (!ContentStore.isSupported(curseforge, category)) mStatus.setText(R.string.store_worlds_curseforge);
+        else if (curseforge && (key.isEmpty() || key.equals("DUMMY"))) mStatus.setText(R.string.store_no_key);
+        else {
+            mStatus.setText(R.string.store_searching);
+            ContentStore store = new ContentStore(curseforge, key);
+            PojavApplication.sExecutorService.execute(() -> {
+                try {
+                    List<ContentStore.Project> projects = store.search(category, query, mcVersion, loader);
+                    Tools.runOnUiThread(() -> {
+                        // A newer search replaced this one
+                        if (searchId != mSearchId || !isAdded()) return;
+                        mStore = store;
+                        mStoreVersion = mcVersion;
+                        mStoreLoader = loader;
+                        mProjects.addAll(projects);
+                        mCards.notifyDataSetChanged();
+                        mStatus.setText(projects.isEmpty() ? getString(R.string.store_no_results)
+                                : mcVersion + (loader == null ? "" : " · " + loader));
+                    });
+                } catch (IOException | RuntimeException e) {
+                    Tools.runOnUiThread(() -> {
+                        if (searchId == mSearchId && isAdded()) mStatus.setText(e.getMessage());
+                    });
+                }
+            });
+        }
+    }
+
+    private final BaseAdapter mCards = new BaseAdapter() {
+        @Override
+        public int getCount() { return mProjects.size(); }
+
+        @Override
+        public Object getItem(int position) { return mProjects.get(position); }
+
+        @Override
+        public long getItemId(int position) { return position; }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            Context context = parent.getContext();
+            ContentStore.Project project = mProjects.get(position);
+            LinearLayout card = new LinearLayout(context);
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            card.setPadding(dp(8), dp(8), dp(8), dp(8));
+            card.setBackground(rounded(PANEL));
+
+            ImageView icon = new ImageView(context);
+            icon.setImageResource(R.drawable.ic_folder);
+            card.addView(icon, new LinearLayout.LayoutParams(dp(44), dp(44)));
+            if (project.iconUrl != null) {
+                // Each card gets a new view, so a late image cannot land on the wrong project
+                mIcons.getImage(icon::setImageBitmap,
+                        (mStore.isCurseforge() ? "store_cf_" : "store_mr_") + project.id, project.iconUrl);
+            }
+
+            LinearLayout info = column(context);
+            info.setPadding(dp(8), 0, dp(8), 0);
+            info.addView(line(context, project.title, 15, TEXT));
+            info.addView(line(context, project.description, 12, MUTED));
+            info.addView(line(context, "↓ " + android.text.format.Formatter.formatShortFileSize(context, project.downloads)
+                    .replaceAll("\\s?[Bب].*$", ""), 11, MUTED));
+            card.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+
+            Button download = button(context, "⬇", v -> downloadProject(mStore, mCategory, project.id,
+                    mStoreVersion, mStoreLoader));
+            download.setTextColor(BACKGROUND);
+            download.setBackground(rounded(ACCENT));
+            card.addView(download, new LinearLayout.LayoutParams(dp(44), dp(44)));
+            return card;
+        }
+    };
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private GradientDrawable rounded(int color) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(dp(10));
+        return drawable;
+    }
+
+    private static LinearLayout column(Context context) {
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        return column;
+    }
+
+    private static TextView text(Context context, CharSequence value, int size, int color) {
+        TextView view = new TextView(context);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        return view;
+    }
+
+    private static TextView line(Context context, CharSequence value, int size, int color) {
+        TextView view = text(context, value, size, color);
+        view.setSingleLine();
+        view.setEllipsize(TextUtils.TruncateAt.END);
+        return view;
+    }
+
+    private Button button(Context context, CharSequence value, View.OnClickListener listener) {
+        Button button = new Button(context);
+        button.setText(value);
+        button.setAllCaps(false);
+        button.setTextColor(TEXT);
+        button.setBackground(rounded(PANEL));
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setPadding(dp(10), 0, dp(10), 0);
+        button.setOnClickListener(listener);
+        return button;
+    }
+
+    private void select(Button button, boolean selected) {
+        button.setTextColor(selected ? BACKGROUND : TEXT);
+        button.setBackground(rounded(selected ? ACCENT : 0xFF262A39));
+    }
+
+    private EditText field(Context context, int hint) {
+        EditText field = new EditText(context);
+        field.setHint(hint);
+        field.setSingleLine();
+        field.setTextSize(14);
+        field.setTextColor(TEXT);
+        field.setHintTextColor(MUTED);
+        field.setImeOptions(EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        return field;
+    }
+
+    private LinearLayout.LayoutParams spaced(int width, int height) {
+        return spaced(width, height, 0);
+    }
+
+    private LinearLayout.LayoutParams spaced(int width, int height, float weight) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(width, height, weight);
+        params.setMargins(dp(3), dp(3), dp(3), dp(3));
+        return params;
     }
 
     private void toggle(int position) {
@@ -299,72 +547,6 @@ public class ModsFragment extends Fragment {
         try (InputStream in = zip.getInputStream(entry); OutputStream out = new FileOutputStream(target)) {
             IOUtils.copy(in, out);
         }
-    }
-
-    private void showSearchDialog() {
-        Context context = requireContext();
-        int category = mCategory;
-        String versionId = requireArguments().getString(ARG_VERSION, "");
-        String loader = category == MODS ? detectLoader(versionId) : null;
-        if (category == MODS && loader == null) {
-            Toast.makeText(context, R.string.store_no_loader, Toast.LENGTH_LONG).show();
-            return;
-        }
-        LinearLayout form = new LinearLayout(context);
-        form.setOrientation(LinearLayout.VERTICAL);
-        Spinner source = new Spinner(context);
-        source.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_spinner_dropdown_item,
-                new String[]{"Modrinth", "CurseForge"}));
-        form.addView(source);
-        EditText query = new EditText(context);
-        query.setHint(R.string.store_query);
-        query.setSingleLine();
-        form.addView(query);
-        EditText version = new EditText(context);
-        version.setHint(R.string.store_version);
-        version.setSingleLine();
-        version.setText(detectVersion(versionId));
-        form.addView(version);
-        new AlertDialog.Builder(context)
-                .setTitle(R.string.store_download)
-                .setView(form)
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.store_search, (d, w) -> {
-                    boolean curseforge = source.getSelectedItemPosition() == 1;
-                    String key = getString(R.string.curseforge_api_key);
-                    String mcVersion = version.getText().toString().trim();
-                    if (!mcVersion.matches("[0-9A-Za-z._-]+")) toast(R.string.store_version);
-                    else if (!ContentStore.isSupported(curseforge, category)) toast(R.string.store_worlds_curseforge);
-                    else if (curseforge && (key.isEmpty() || key.equals("DUMMY"))) toast(R.string.store_no_key);
-                    else search(new ContentStore(curseforge, key), category,
-                                query.getText().toString().trim(), mcVersion, loader);
-                })
-                .show();
-    }
-
-    private void search(ContentStore store, int category, String query, String mcVersion, String loader) {
-        toast(R.string.store_searching);
-        PojavApplication.sExecutorService.execute(() -> {
-            try {
-                List<ContentStore.Project> projects = store.search(category, query, mcVersion, loader);
-                Tools.runOnUiThread(() -> {
-                    if (!isAdded()) return;
-                    if (projects.isEmpty()) {
-                        toast(R.string.store_no_results);
-                        return;
-                    }
-                    String[] titles = new String[projects.size()];
-                    for (int i = 0; i < titles.length; i++) titles[i] = projects.get(i).title;
-                    new AlertDialog.Builder(requireContext())
-                            .setTitle(R.string.store_download)
-                            .setItems(titles, (d, which) -> downloadProject(store, category,
-                                    projects.get(which).id, mcVersion, loader))
-                            .show();
-                });
-            } catch (IOException | RuntimeException e) {
-                Tools.showErrorRemote(e);
-            }
-        });
     }
 
     /** Downloads a project along with everything it requires */

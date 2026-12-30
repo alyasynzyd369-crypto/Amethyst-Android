@@ -15,8 +15,15 @@ import java.util.List;
 /** Searches single projects (not modpacks) on Modrinth and CurseForge and resolves their files. */
 public class ContentStore {
     public static class Project {
-        public final String id, title;
-        Project(String id, String title) { this.id = id; this.title = title; }
+        public final String id, title, description, iconUrl;
+        public final long downloads;
+        Project(String id, String title, String description, String iconUrl, long downloads) {
+            this.id = id;
+            this.title = title;
+            this.description = description;
+            this.iconUrl = iconUrl;
+            this.downloads = downloads;
+        }
     }
 
     public static class RemoteFile {
@@ -37,6 +44,8 @@ public class ContentStore {
         mCurseforge = new ApiHandler("https://api.curseforge.com/v1", curseforgeKey);
     }
 
+    public boolean isCurseforge() { return mUseCurseforge; }
+
     public static boolean isSupported(boolean curseforge, int category) {
         return curseforge || MODRINTH_TYPES[category] != null;
     }
@@ -56,19 +65,28 @@ public class ContentStore {
             params.put("pageSize", 30);
             for (JsonElement e : data(mCurseforge.get("mods/search", params, JsonObject.class))) {
                 JsonObject mod = e.getAsJsonObject();
-                projects.add(new Project(mod.get("id").getAsString(), mod.get("name").getAsString()));
+                JsonElement logo = mod.get("logo");
+                projects.add(new Project(mod.get("id").getAsString(), mod.get("name").getAsString(),
+                        mod.get("summary").getAsString(),
+                        logo == null || logo.isJsonNull() ? null : logo.getAsJsonObject().get("thumbnailUrl").getAsString(),
+                        mod.get("downloadCount").getAsLong()));
             }
         } else {
             String facets = "[[\"project_type:" + MODRINTH_TYPES[category] + "\"],[\"versions:" + mcVersion + "\"]";
             if (loader != null) facets += ",[\"categories:" + loader + "\"]";
             params.put("facets", facets + "]");
             params.put("query", query);
+            params.put("index", query.isEmpty() ? "downloads" : "relevance");
             params.put("limit", 30);
             JsonObject response = mModrinth.get("search", params, JsonObject.class);
             if (response == null) throw new IOException("Modrinth is unreachable");
             for (JsonElement e : response.getAsJsonArray("hits")) {
                 JsonObject hit = e.getAsJsonObject();
-                projects.add(new Project(hit.get("project_id").getAsString(), hit.get("title").getAsString()));
+                JsonElement icon = hit.get("icon_url");
+                projects.add(new Project(hit.get("project_id").getAsString(), hit.get("title").getAsString(),
+                        hit.get("description").getAsString(),
+                        icon == null || icon.isJsonNull() || icon.getAsString().isEmpty() ? null : icon.getAsString(),
+                        hit.get("downloads").getAsLong()));
             }
         }
         return projects;

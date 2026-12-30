@@ -518,7 +518,7 @@
     <string name="use_angle_checkbox">Use ANGLE (might help FPS)</string>
 
     <string name="main_play_bedrock">Play Bedrock</string>
-    <string name="main_mods">Mods and files</string>
+    <string name="main_mods">Store</string>
     <string name="content_mods">Mods</string>
     <string name="content_resourcepacks">Resource packs</string>
     <string name="content_shaders">Shaders</string>
@@ -542,4 +542,8 @@
     <string name="store_incomplete">Some files have no compatible version, block third party downloads or already exist</string>
     <string name="main_play_java">Play Java</string>
     <string name="main_play_rust">Play Rust</string>
+    <string name="store_brand">Zaid Launcher</string>
+    <string name="store_browse">Browse</string>
+    <string name="store_installed">Installed</string>
+    <string name="store_modpacks">Modpacks</string>
 </resources>
