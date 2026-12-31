@@ -340,8 +340,7 @@ public class ModsFragment extends Fragment {
             info.setPadding(dp(8), 0, dp(8), 0);
             info.addView(line(context, project.title, 15, TEXT));
             info.addView(line(context, project.description, 12, MUTED));
-            info.addView(line(context, "↓ " + android.text.format.Formatter.formatShortFileSize(context, project.downloads)
-                    .replaceAll("\\s?[Bب].*$", ""), 11, MUTED));
+            info.addView(line(context, "↓ " + shortCount(project.downloads), 11, MUTED));
             card.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
 
             Button download = button(context, "⬇", v -> downloadProject(mStore, mCategory, project.id,
@@ -352,6 +351,12 @@ public class ModsFragment extends Fragment {
             return card;
         }
     };
+
+    private static String shortCount(long count) {
+        if (count >= 1_000_000) return String.format(Locale.US, "%.1fM", count / 1_000_000d);
+        if (count >= 1_000) return String.format(Locale.US, "%.1fK", count / 1_000d);
+        return String.valueOf(count);
+    }
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
